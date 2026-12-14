@@ -6,7 +6,7 @@ import { collection, addDoc, serverTimestamp } from '../lib/firebase';
 import { toast } from 'react-hot-toast';
 import { useNavigate, useLocation } from 'react-router-dom';
 import { cn, formatPrice } from '../lib/utils';
-import { getUserPoints, redeemPoints, LOYALTY_RULES } from '../services/loyaltyService';
+import { getUserPoints, LOYALTY_RULES } from '../services/loyaltyService';
 import { useEffect } from 'react';
 import { useUser } from '@clerk/clerk-react';
 import ServiceCalendar from '../components/booking/ServiceCalendar';
@@ -14,13 +14,17 @@ import ServiceCalendar from '../components/booking/ServiceCalendar';
 export default function Booking() {
   const [step, setStep] = useState(1);
   const [loading, setLoading] = useState(false);
-  const { user } = useUser();
+  const { user, isLoaded } = useUser();
+  const [reference,setReference] = useState("");
+  const request = React.useRef({key:"",id:""});
+  const inFlight = React.useRef(false);
   const [userPoints, setUserPoints] = useState(0);
   const [pointsToRedeem, setPointsToRedeem] = useState(0);
   const navigate = useNavigate();
   const location = useLocation();
 
   useEffect(() => {
+    if (!isLoaded) return;
     if (!user) {
       toast.error("Please login to book a service");
       navigate('/auth', { state: { from: location } });
@@ -28,7 +32,7 @@ export default function Booking() {
     }
     const unsub = getUserPoints(user.id, setUserPoints);
     return () => unsub();
-  }, [navigate, location]);
+  }, [navigate, location, user?.id, isLoaded]);
 
   const discountAmount = pointsToRedeem * LOYALTY_RULES.REDEMPTION_RATE;
 
@@ -72,6 +76,8 @@ export default function Booking() {
       return;
     }
 
+    if (inFlight.current) return;
+    inFlight.current = true;
     setLoading(true);
     try {
       let nextServiceDate = null;
@@ -82,8 +88,10 @@ export default function Booking() {
         nextServiceDate = currentServiceDate.toISOString().split('T')[0];
       }
 
-      // Use direct Firebase insert
+      const key = JSON.stringify([user.id, formData, pointsToRedeem]);
+      if (request.current.key !== key) request.current = {key, id: crypto.randomUUID()};
       const docRef = await addDoc(collection(db, 'bookings'), {
+        id: request.current.id,
         userId: user.id,
         userName: user.fullName || user.firstName || 'User',
         userEmail: user.primaryEmailAddress?.emailAddress || '',
@@ -92,26 +100,22 @@ export default function Booking() {
         phone: formData.phone,
         date: formData.date,
         time: formData.time,
-        notes: formData.notes || '',
+        notes: [formData.notes, pointsToRedeem > 0 ? "Please review my request to use " + pointsToRedeem + " loyalty points at the workshop." : ""].filter(Boolean).join("\n"),
         serviceInterval: formData.serviceInterval,
         status: 'pending',
-        pointsRedeemed: pointsToRedeem,
+        pointsRedeemed: 0,
         discountAmount: discountAmount,
         nextServiceDate: nextServiceDate,
         reminderSent: false,
         createdAt: serverTimestamp()
       });
 
-      if (pointsToRedeem > 0) {
-        await redeemPoints(user.id, pointsToRedeem, discountAmount, `Service Discount: ${formData.serviceType}`);
-      }
-
-      toast.success("Booking submitted successfully!");
+      setReference(docRef.id);
       setStep(4);
     } catch (error: any) {
-      console.error("Booking error:", error);
-      toast.error(`Booking failed: ${error?.message || 'Please try again.'}`);
+      toast.error(error?.code === "23505" ? "This request may already exist. Check your bookings before retrying." : "Unable to verify your request. Your details are still here.");
     } finally {
+      inFlight.current = false;
       setLoading(false);
     }
   };
@@ -120,7 +124,7 @@ export default function Booking() {
     <div className="max-w-3xl mx-auto px-4 py-12">
       <header className="text-center mb-12">
         <h1 className="text-4xl font-bold tracking-tight mb-4">BOOK A <span className="text-brand-orange">SERVICE</span></h1>
-        <p className="text-gray-400">Schedule your motorcycle maintenance in a few easy steps.</p>
+        <p className="text-gray-400">Choose a service and request a time. The workshop will confirm by phone.</p>
       </header>
 
       {/* Progress Bar */}
@@ -274,7 +278,7 @@ export default function Booking() {
               <div className="space-y-6">
                 <label className="flex items-center space-x-3 text-[10px] font-black text-white/30 uppercase tracking-[0.25em] ml-2">
                   <Clock className="w-4 h-4 text-brand-orange" />
-                  <span>Workshop Slots</span>
+                  <span>Preferred time · subject to availability</span>
                 </label>
                 <div className="grid grid-cols-2 sm:grid-cols-4 gap-4">
                   {timeSlots.map((time) => (
@@ -302,7 +306,7 @@ export default function Booking() {
 
               <div className="flex gap-4 pt-4">
                 <button
-                  onClick={handleBack}
+                  disabled={loading} onClick={handleBack}
                   className="flex-1 bg-white/5 hover:bg-white/10 text-white/60 py-5 rounded-2xl font-black uppercase text-[10px] tracking-widest flex items-center justify-center space-x-2 transition-all border border-text-primary/5 active:scale-95"
                 >
                   <ChevronLeft className="w-4 h-4" />
@@ -329,7 +333,7 @@ export default function Booking() {
               className="space-y-8"
             >
               <div className="space-y-6">
-                <h3 className="text-xl font-bold">Review Details</h3>
+                <h3 className="text-xl font-bold">Review your request</h3>
                 <div className="space-y-4 bg-white/5 p-6 rounded-2xl border border-text-primary/10">
                   <div className="flex justify-between">
                     <span className="text-gray-400">Bike Model</span>
@@ -353,21 +357,24 @@ export default function Booking() {
                   </div>
                   {discountAmount > 0 && (
                     <div className="flex justify-between text-green-500 pt-2 border-t border-text-primary/5">
-                      <span className="text-sm">Loyalty Discount</span>
+                      <span className="text-sm">Requested saving</span>
                       <span className="font-bold">- {formatPrice(discountAmount)}</span>
                     </div>
                   )}
                 </div>
 
-                {/* Loyalty Points Redemption */}
+                <aside className="flex gap-4 rounded-2xl border border-brand-orange/30 bg-brand-orange/10 p-5 text-sm leading-relaxed">
+                  <Clock aria-hidden className="shrink-0 text-brand-orange" />
+                  <div><strong>What happens next?</strong><p>We’ll call to confirm your slot. Any points you request will be reviewed at the workshop. Your balance stays unchanged today.</p></div>
+                </aside>
                 {user && userPoints >= 100 && (
                   <div className="space-y-4 bg-brand-orange/5 p-6 rounded-2xl border border-brand-orange/20">
                     <div className="flex justify-between items-center">
-                      <label className="text-xs font-bold text-brand-orange uppercase tracking-widest">Redeem Points</label>
+                      <label className="text-xs font-bold text-brand-orange uppercase tracking-widest">Request points</label>
                       <span className="text-xs text-gray-400">{userPoints} pts available</span>
                     </div>
                     <input 
-                      type="range"
+                      aria-label="Points to request" type="range"
                       min="0"
                       max={Math.min(userPoints, 5000)} // Cap redemption at 5000 points (₹500)
                       step="100"
@@ -396,7 +403,7 @@ export default function Booking() {
 
               <div className="flex gap-4">
                 <button
-                  onClick={handleBack}
+                  disabled={loading} onClick={handleBack}
                   className="flex-1 bg-white/5 hover:bg-white/10 text-white py-4 rounded-2xl font-bold flex items-center justify-center space-x-2 transition-all border border-text-primary/10"
                 >
                   <ChevronLeft className="w-5 h-5" />
@@ -407,7 +414,7 @@ export default function Booking() {
                   onClick={handleSubmit}
                   className="flex-[2] bg-brand-orange hover:bg-brand-orange-dark disabled:opacity-50 text-white py-4 rounded-2xl font-bold flex items-center justify-center space-x-2 transition-all orange-glow"
                 >
-                  {loading ? "Submitting..." : "Confirm Booking"}
+                  {loading ? "Submitting..." : "Request appointment"}
                 </button>
               </div>
             </motion.div>
@@ -420,15 +427,17 @@ export default function Booking() {
               animate={{ opacity: 1, scale: 1 }}
               className="text-center space-y-8 py-12"
             >
-              <div className="w-24 h-24 bg-green-500/20 rounded-full flex items-center justify-center mx-auto">
-                <CheckCircle2 className="w-12 h-12 text-green-500" />
-              </div>
-              <div className="space-y-4">
-                <h2 className="text-3xl font-bold">Booking Confirmed!</h2>
-                <p className="text-gray-400">
-                  Your service request has been received. Our team will contact you shortly to confirm the appointment.
-                </p>
-              </div>
+              <section role="status" className="mx-auto max-w-md overflow-hidden rounded-3xl border border-white/15 bg-[#161719] text-left text-white shadow-xl">
+                <div className="flex items-center justify-between bg-[#ff702e] px-6 py-4 text-xs font-black uppercase tracking-widest text-black"><span>R.M Bike Point</span><Bike size={28}/></div>
+                <div className="space-y-4 p-6">
+                  <span className="inline-flex items-center gap-2 text-sm font-bold text-orange-300"><Clock size={16}/> Awaiting confirmation</span>
+                  <h2 className="text-3xl font-bold">Request received</h2>
+                  <p className="break-words">{formData.bikeModel} · {formData.serviceType}</p>
+                  <div className="border-y border-dashed border-white/25 py-4"><p className="text-xs uppercase tracking-wider text-zinc-400">Preferred appointment</p><p className="mt-1 text-xl font-semibold">{formData.date} · {formData.time}</p></div>
+                  <p className="text-sm text-zinc-200">Wait for the workshop’s call before travelling. Keep this reference handy.</p>
+                  <code className="block select-all break-all text-xs text-orange-200">{reference}</code>
+                </div>
+              </section>
               <button
                 onClick={() => navigate('/')}
                 className="bg-white text-black px-10 py-4 rounded-full font-bold hover:bg-gray-200 transition-all"
