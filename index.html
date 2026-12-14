@@ -55,13 +55,36 @@
     
     <link rel="manifest" href="/manifest.json" />
     <meta name="theme-color" content="#0D0D0D" />
-    <link rel="icon" type="image/x-icon" href="/favicon.ico" />
+    
     <link rel="apple-touch-icon" sizes="180x180" href="/apple-touch-icon.png" />
     <meta name="apple-mobile-web-app-capable" content="yes" />
     <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent" />
     <meta name="apple-mobile-web-app-title" content="RM Bike Point" />
-  </head>
+  <link rel="icon" type="image/svg+xml" href="data:image/svg+xml,%3Csvg%20xmlns%3D%22http%3A%2F%2Fwww.w3.org%2F2000%2Fsvg%22%20viewBox%3D%220%200%2064%2064%22%20width%3D%2288%22%20height%3D%2288%22%20aria-hidden%3D%22true%22%3E%3Crect%20width%3D%2264%22%20height%3D%2264%22%20rx%3D%2217%22%20fill%3D%22%23141416%22%2F%3E%3Cg%20fill%3D%22none%22%20stroke%3D%22%23ff8046%22%20stroke-linecap%3D%22round%22%20stroke-linejoin%3D%22round%22%20stroke-width%3D%223.6%22%3E%3Cpath%20d%3D%22M8%2045%2023%2017h18q13%200%208%2010l-4%207H30l9%2012h13%20M18%2045l10-19h12%22%2F%3E%3C%2Fg%3E%3C%2Fsvg%3E"/>
+<style>
+#brand-intro{position:fixed;inset:0;z-index:2147483646;display:flex;align-items:center;justify-content:center;flex-direction:column;gap:15px;background:radial-gradient(ellipse at 50% 38%,#ff80461c,transparent 51%),#141416;color:#fff;font:500 14px/1.35 system-ui,sans-serif;transition:opacity .32s,visibility .32s;animation:brandTimeout .25s 15s forwards}
+#brand-intro svg{box-shadow:0 18px 50px #ff804618,0 0 0 1px #ff804655;border-radius:26%;animation:brandDrift 1.8s ease-in-out infinite alternate}
+#brand-intro strong{font:720 clamp(27px,6vw,38px) system-ui,sans-serif;letter-spacing:-.035em;margin-top:6px}
+#brand-intro span{color:#ff8046;font:500 11px/1.45 ui-monospace,monospace;letter-spacing:.13em;text-transform:uppercase}
+#brand-intro i{width:138px;height:3px;border-radius:10px;background:#ff804629;overflow:hidden;margin-top:12px}
+#brand-intro i:after{content:"";display:block;background:#ff8046;height:100%;width:44%;animation:brandSweep 1s ease-in-out infinite alternate}
+body:has(#root:not(:empty)) #brand-intro{opacity:0;visibility:hidden;pointer-events:none;animation:none}
+@keyframes brandTimeout{to{opacity:0;visibility:hidden}}
+@keyframes brandDrift{to{transform:translateY(-7px) rotate(3deg);box-shadow:0 12px 70px #ff804630,0 0 0 1px #ff804688}}
+@keyframes brandSweep{from{transform:translateX(-8%)}to{transform:translateX(138%)}}
+@keyframes panelArrival{from{opacity:.15;translate:0 9px}to{opacity:1;translate:0 0}}
+@media(prefers-reduced-motion:no-preference){
+:where(main,dialog[open],[role="dialog"],[role="status"]:not(#brand-intro),#ui-container,main>section,main>article,details[open]>:not(summary)){animation:panelArrival .34s cubic-bezier(.2,.75,.25,1)}
+:where(button,a[href],summary,input,textarea){transition:background-color .2s,color .2s,border-color .2s,box-shadow .2s,scale .17s}
+:where(button:enabled,a[href],summary):active{scale:.975}
+@media(hover:hover){:where(button:enabled,a[href]):hover{filter:brightness(1.09)}}
+}
+:where(button,a,input,textarea,summary):focus-visible{outline:3px solid #ff8046;outline-offset:3px;box-shadow:0 0 0 4px #141416}
+@media(prefers-reduced-motion:reduce){*,*::before,*::after{scroll-behavior:auto!important;animation-duration:.01ms!important;animation-iteration-count:1!important;transition-duration:.01ms!important}}
+</style>
+</head>
   <body>
+  <div id="brand-intro" role="status"><svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 64 64" width="88" height="88" aria-hidden="true"><rect width="64" height="64" rx="17" fill="#141416"/><g fill="none" stroke="#ff8046" stroke-linecap="round" stroke-linejoin="round" stroke-width="3.6"><path d="M8 45 23 17h18q13 0 8 10l-4 7H30l9 12h13 M18 45l10-19h12"/></g></svg><strong>R.M Bike Point</strong><span>Preparing the workshop</span><i></i></div>
     <div id="root"></div>
     <script type="module" src="/src/main.tsx"></script>
   </body>

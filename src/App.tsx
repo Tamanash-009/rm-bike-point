@@ -1,4 +1,4 @@
-import React, { useState, useEffect } from 'react';
+import React, { useEffect } from 'react';
 import { Routes, Route } from 'react-router-dom';
 import CustomerLayout from './components/CustomerLayout';
 import Home from './pages/Home';
@@ -17,7 +17,6 @@ import Blog from './pages/Blog';
 import BlogPost from './pages/BlogPost';
 import ProductDetail from './pages/ProductDetail';
 import BikeDetail from './pages/BikeDetail';
-import SplashScreen from './components/SplashScreen';
 import BackgroundEffects from './components/BackgroundEffects';
 import PWAInstallBanner from './components/PWAInstallBanner';
 import { setSupabaseClerkToken, db, setDoc, doc } from './lib/firebase';
@@ -59,17 +58,6 @@ function ClerkSupabaseSync() {
 }
 
 export default function App() {
-  const [loading, setLoading] = useState(true);
-
-  useEffect(() => {
-    // Simulate initial app loading
-    const timer = setTimeout(() => {
-      setLoading(false);
-    }, 1500);
-    return () => clearTimeout(timer);
-  }, []);
-
-  if (loading) return <SplashScreen />;
 
   return (
     <div className="min-h-screen bg-bg-primary text-text-primary selection:bg-brand-orange selection:text-white transition-colors duration-300">
